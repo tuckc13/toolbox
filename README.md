@@ -4,12 +4,12 @@ Tuck's Claude Code plugins. This repo is a plugin marketplace. Add it once, then
 
 ## Install
 
-The repo is public. Anyone can add the marketplace.
+The repo is public. Anyone can add the marketplace. The main copy is [tuckc13/toolbox](https://github.com/tuckc13/toolbox); [tuckcode/toolbox](https://github.com/tuckcode/toolbox) is a mirror with the same content.
 
 In Claude Code, add the marketplace:
 
 ```
-/plugin marketplace add tuckcode/toolbox
+/plugin marketplace add tuckc13/toolbox
 ```
 
 Then install a plugin:
