@@ -685,9 +685,10 @@ function drawPills($, elements, isWorking, columns) {
         clearSuggestions($);
         $.prompt.submit({ text: RELAY_PROMPT, asUser: true }).catch((err) => $.ui.toast("could not send the prompt: " + String((err && err.message) || err).slice(0, 160)));
       };
-      // "new ↗": a text link right after the weather label (no pill). The app draws links itself.
-      const label = Button({ key: "pill-handoff", plain: true, onPress: relayPress, children: Text({ children: " new ↗ " }) });
-      children.push(Box({ key: "relay-wrap", flexShrink: 0, alignItems: "center", paddingX: 0, paddingY: 0, borderStyle: "single", borderColor: NEW_OUTLINE, children: [label, hoverCard(Box, Text, "Start a new session with a handoff. Claude asks what to include first.", undefined, TIP_WIDTH + 4, undefined, 1)] }));
+      // "new ↗": a grey pill like the others, its label in yellow. The desktop draws its own native
+      // button even for a plain one, so an outline drawn around it never lined up with its edge.
+      const label = Button({ key: "pill-handoff", variant: "secondary", onPress: relayPress, children: Text({ bold: true, color: NEW_OUTLINE, children: "new ↗" }) });
+      children.push(Box({ key: "relay-wrap", flexShrink: 0, children: [label, hoverCard(Box, Text, "Start a new session with a handoff. Claude asks what to include first.", undefined, TIP_WIDTH + 4, undefined, 1)] }));
     }
   }
   for (const p of list) {
