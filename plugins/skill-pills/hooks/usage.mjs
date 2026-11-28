@@ -1324,7 +1324,7 @@ function svgGauge(g, width = GAUGE.width) {
 const GAUGE_MIN = 16;
 // Border and side padding of a usage pill, and a margin for the estimate.
 const PX_PILL_CHROME = 20;
-const PX_SAFETY = 24;
+const PX_SAFETY = 56;
 const textPx = (text) => String(text).length * PX_PER_CHAR;
 
 // Width of each limit bar so that the usage row fits the band: the room left after the
