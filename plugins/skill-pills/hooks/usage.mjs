@@ -21,7 +21,8 @@
 // them, so the language option (/config) is the sure way to pick.
 const TEXT = {
   en: {
-    weather: { clear: "Clear", cloudy: "Cloudy", showers: "Showers", storm: "Storm", compact: "Compact soon" },
+    level: { light: "Light", moderate: "Moderate", heavy: "Heavy", full: "Full" },
+    turnsLeft: (n) => `≈${n} turns left`,
     percent: (n) => `${n}%`,
     labels: { five_hour: "5h", seven_day: "7d", spend_limit: "$" },
     day: "d",
@@ -63,7 +64,8 @@ const TEXT = {
     icons: { five_hour: "5-hour limit", seven_day: "7-day limit", spend_limit: "Spend limit", reset: "Resets in", cache: "Prompt cache", cost: "Session cost", lastPrompt: "Last prompt", agents: "Agents running" },
   },
   fr: {
-    weather: { clear: "Clair", cloudy: "Nuageux", showers: "Averses", storm: "Orage", compact: "Compacter bientôt" },
+    level: { light: "Léger", moderate: "Modéré", heavy: "Chargé", full: "Plein" },
+    turnsLeft: (n) => `≈${n} tours restants`,
     percent: (n) => `${n} %`,
     labels: { five_hour: "5h", seven_day: "7j", spend_limit: "$" },
     day: "j",
@@ -119,37 +121,29 @@ function approx(usd) {
 
 const HISTORY = 12;
 const BARS = "▁▂▃▄▅▆▇█";
+// Context levels, calm to hot. The icon is the terminal's (single-column, no emoji); the app draws
+// a layers icon and a bar in the level's tint (LEVEL_HEX).
 const FORECAST = [
-  // Single-column symbols, no emoji: they line up in every font.
-  { upTo: 25, id: "clear", icon: "☀", color: "yellow" },
-  { upTo: 50, id: "cloudy", icon: "☁", color: "cyan" },
-  { upTo: 75, id: "showers", icon: "☂", color: "blue" },
-  { upTo: 90, id: "storm", icon: "☇", color: "magenta" },
-  { upTo: Infinity, id: "compact", icon: "↯", color: "red" },
+  { upTo: 25, id: "light", icon: "◔", color: "green" },
+  { upTo: 50, id: "moderate", icon: "◑", color: "yellow" },
+  { upTo: 75, id: "heavy", icon: "◕", color: "orange" },
+  { upTo: Infinity, id: "full", icon: "●", color: "red" },
 ];
+const LEVEL_HEX = { green: "#2f9e6e", yellow: "#d4a72c", orange: "#e07a2e", red: "#d64545" };
 
 // Turn bars: tokens added by each recent prompt; the current prompt takes the weather's tint
 // (colors readable on light and dark backgrounds), earlier ones stay grey.
 const TURN_BARS = 5;
 const SPARK = { height: 14, bar: 5.5, gap: 2 };
 const PAST_BAR = "rgba(127,127,127,0.45)";
-const SPARK_COLORS = { yellow: "#e0b000", cyan: "#1ba1c4", blue: "#2f68c0", magenta: "#b04fc0", red: "#d64545" };
+const SPARK_COLORS = LEVEL_HEX;
 
-// Weather icons drawn in the app (the terminal keeps FORECAST's Unicode symbols): filled,
-// 15 px, each in its own tint. "Compact soon" redraws the ↯ zigzag with a thick stroke.
+// The context pill's icon in the app: stacked layers (everything Claude rereads), in the level's tint.
+// It is the pill's hover target, so it stays even though the app has its own context ring.
 const WEATHER_ICON_SIZE = 15;
-const WEATHER_ICONS = {
-  clear: (c) =>
-    `<circle cx="12" cy="12" r="4.5" fill="${c}"/><path fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>`,
-  cloudy: (c) =>
-    `<path fill="${c}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round" d="M7 18.5a3.75 3.75 0 0 1-.4-7.48A5.6 5.6 0 0 1 17.2 9.6a4.45 4.45 0 0 1 .3 8.9z"/>`,
-  showers: (c) =>
-    `<path fill="${c}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round" d="M7 14.5a3.25 3.25 0 0 1-.35-6.48A5 5 0 0 1 16.2 6.8a3.85 3.85 0 0 1 .3 7.7z"/><path fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" d="M8.5 17.5l-1 2.5M12.5 17.5l-1 2.5M16.5 17.5l-1 2.5"/>`,
-  storm: (c) => `<path fill="${c}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round" d="M13.5 2 5 13.5h6.5L10.5 22 19 10.5h-6.5z"/>`,
-  compact: (c) =>
-    `<path fill="none" stroke="${c}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M14 2 7 12h8l-5 9M14.5 18.8 10 21l-.5-5"/>`,
-};
-const WEATHER_ICON_COLORS = { clear: "#e0b000", cloudy: "#8ea3b8", showers: "#2f68c0", storm: "#b04fc0", compact: "#d64545" };
+// The context bar: used share solid; a faint stretch past it shows where the next message will
+// likely land (the recent average per message); faint notches at each quarter.
+const CTX_BAR = 56;
 
 // Hover cards: the app shows no SVG <title> tooltip, so each pill carries a card of its own,
 // hidden until the pointer is over the pill, drawn above the band, in the app theme's own
@@ -240,11 +234,54 @@ function hoverCard(Box, Text, tip, scope, minWidth, bottom, top) {
   });
 }
 
-// The weather word goes to the pill's hover card: the pill keeps the tokens alone.
-function weatherSvg(id) {
-  const draw = WEATHER_ICONS[id];
-  if (!draw) return null;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WEATHER_ICON_SIZE}" height="${WEATHER_ICON_SIZE}" viewBox="0 0 24 24">${draw(WEATHER_ICON_COLORS[id])}</svg>`;
+function levelSvg(color) {
+  const c = LEVEL_HEX[color] ?? LEVEL_HEX.green;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WEATHER_ICON_SIZE}" height="${WEATHER_ICON_SIZE}" viewBox="0 0 24 24"><path fill="${c}" stroke="${c}" stroke-width="1.5" stroke-linejoin="round" d="M12 3 2.5 8 12 13l9.5-5z"/><path fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M2.5 12.5 12 17.5l9.5-5M2.5 17 12 22l9.5-5"/></svg>`;
+}
+
+function contextBarSvg(cur, color) {
+  const width = CTX_BAR;
+  const { height } = GAUGE;
+  const radius = height / 2;
+  const c = LEVEL_HEX[color] ?? LEVEL_HEX.green;
+  const used = Math.min(width, (bound(cur.percent) / 100) * width);
+  const step = avgDelta();
+  const next = step ? Math.min(width, used + (step / cur.window) * width) : used;
+  let body = `<rect width="${width}" height="${height}" fill="${TRACK}"/>`;
+  if (next > used + 0.5) body += `<rect x="${used.toFixed(1)}" width="${Math.max(1.5, next - used).toFixed(1)}" height="${height}" fill="${c}" fill-opacity="0.35"/>`;
+  body += `<rect width="${used.toFixed(1)}" height="${height}" fill="${c}"/>`;
+  for (const q of [0.25, 0.5, 0.75]) body += `<rect x="${(q * width - 0.5).toFixed(1)}" width="1" height="${height}" fill="rgba(127,127,127,0.45)"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><defs><clipPath id="ctxclip"><rect width="${width}" height="${height}" rx="${radius}"/></clipPath></defs><g clip-path="url(#ctxclip)">${body}</g></svg>`;
+}
+
+// Average tokens a message added lately (messages that added nothing, such as a compaction, left out).
+function avgDelta() {
+  const d = turnDeltas().filter((x) => x > 0);
+  return d.length ? d.reduce((a, b) => a + b, 0) / d.length : 0;
+}
+
+// Messages left before the window is full, at the recent pace. Null until there is a pace.
+function turnsLeft(cur) {
+  const step = avgDelta();
+  if (!step) return null;
+  return Math.max(0, Math.floor((cur.window - cur.tokens) / step));
+}
+
+// ▲ the last message added far more than usual; ▼ the context shrank (a compaction); ▬ steady.
+function trendArrow() {
+  if (readings.length < 3) return "";
+  const n = readings.length;
+  if (readings[n - 1].tokens < readings[n - 2].tokens) return "▼";
+  const d = turnDeltas();
+  const last = d[d.length - 1];
+  const before = d.slice(0, -1).filter((x) => x > 0);
+  if (!before.length) return "▬";
+  const avg = before.reduce((a, b) => a + b, 0) / before.length;
+  return last > 1.5 * avg ? "▲" : "▬";
+}
+
+function turnsText(n) {
+  return T.turnsLeft(n > 99 ? "99+" : n);
 }
 
 // Context readings: { tokens, window, percent }, oldest first.
@@ -578,13 +615,15 @@ const HANDOFF_FROM_PERCENT = 25;
 // Outline around the new-session link, in lightning yellow so it catches the eye.
 const NEW_OUTLINE = "#e0b000";
 // The weather label in lighter shades where the theme's blue and magenta are hard to read on dark.
-const WEATHER_TEXT = { blue: "#7aa7ff", magenta: "#d28bff" };
+const WEATHER_TEXT = LEVEL_HEX;
 // What relay sends: Claude asks what to carry over, then starts a fresh session with only that.
 const RELAY_PROMPT = "Start a new session with a handoff of this work. First ask me, as a multiple-choice question, what the handoff should include (for example: decisions and why, open items, files and branches, test status, next steps). Then start the new session fresh, not as a copy of this conversation, with a brief holding only what I picked.";
 // Fill a pill takes under the pointer: the same color, stronger.
 const hoverFill = (fill) => fill.replace("0.16)", "0.34)");
 // Ring around the handoff pill, in the weather's color: [fill, outline].
 const SKY_RINGS = {
+  green: ["rgba(47,158,110,0.16)", "rgba(47,158,110,0.9)"],
+  orange: ["rgba(224,122,46,0.16)", "rgba(224,122,46,0.9)"],
   yellow: ["rgba(217,150,43,0.16)", "rgba(217,150,43,0.9)"],
   cyan: ["rgba(27,161,196,0.16)", "rgba(27,161,196,0.9)"],
   blue: ["rgba(47,104,192,0.16)", "rgba(47,104,192,0.9)"],
@@ -610,12 +649,21 @@ function contextNote(percent) {
 // Hover text for the weather: what carrying the context costs. Prices are API list prices, so on a
 // subscription they are equivalents, not a bill.
 function weatherTip(cur) {
-  const lines = [`**Context:** ^^${short(cur.tokens)}^^ of ^^${short(cur.window)}^^ tokens (^^${Math.round(cur.percent)}%^^).`];
+  const nl = String.fromCharCode(10);
+  const lines = [
+    `**What it is:** everything Claude rereads on each message: the chat, files it opened, tool output, the system prompt. You are at ^^${short(cur.tokens)}^^ of ^^${short(cur.window)}^^ tokens (^^${Math.round(cur.percent)}%^^).`,
+  ];
   const price = cache ? priceOf(cache.model) : null;
-  if (price) lines.push(`**Every message** re-reads all of it: **^^${approx((cur.tokens * price.read) / 1e6)}^^** at cache prices.`);
+  const cost = price ? ` Each message now costs **^^${approx((cur.tokens * price.read) / 1e6)}^^** just to reread it (cache prices).` : "";
+  lines.push(`**Why it matters:** the bigger it gets, the more each message costs and the more of your limits it uses.${cost} Very full sessions also get less sharp, and auto-compact summarizes older parts, which can drop details.`);
+  const step = avgDelta();
+  const left = turnsLeft(cur);
+  if (step && left !== null) lines.push(`**Pace:** about ^^+${short(Math.round(step))}^^ per message lately, so ^^${left > 99 ? "99+" : left}^^ messages until full (auto-compact may start sooner). ▲ means the last message added far more than usual.`);
   if (lastPrompt5h !== null && lastPrompt5h >= 0.1) lines.push(`**Last message:** about ^^${lastPrompt5h.toFixed(1)}^^ points of the 5-hour limit.`);
-  if (cur.percent >= HANDOFF_FROM_PERCENT) lines.push("**A new session** starts from the base load (system prompt, tools, memory), so each message costs far less.");
-  return lines.join(String.fromCharCode(10));
+  lines.push(cur.percent >= 50
+    ? "**What to do:** start a new session with a handoff (the **new** pill). It starts small again, so each message costs far less."
+    : "**What to do:** nothing yet. Past about half, a new session with a handoff (the **new** pill) is cheaper than carrying on.");
+  return lines.join(nl);
 }
 
 // Narrow windows: hide the least important pills, last to go first, until the first row fits. Widths are
@@ -625,8 +673,8 @@ const PX_PER_CHAR = 7;
 const PX_BUTTON_CHROME = 17;
 const PX_GAP = 8;
 const PX_ROW_PADDING = 16;
-const PX_WEATHER = 110;
-const PX_WEATHER_NOTE = 150;
+const PX_WEATHER = 220;
+const PX_WEATHER_NOTE = 220;
 const PX_NEW = 72;
 const PX_STAR = 14;
 const PX_MORE = 52;
@@ -680,7 +728,14 @@ function drawPills($, elements, isWorking, columns) {
   const children = [];
   if (cur) {
     const f = forecastFor(percent);
-    const weatherText = Text({ key: "weather", color: WEATHER_TEXT[f.color] ?? f.color, bold: true, children: `${f.icon} ${T.weather[f.id]} ${T.percent(percent)}` });
+    // "Moderate 34% · ≈14 turns left ▲": the level in its tint, then the pace in plain text.
+    const left = turnsLeft(cur);
+    const arrow = trendArrow();
+    const paceText = (left !== null ? " · " + turnsText(left) : "") + (arrow ? " " + arrow : "");
+    const weatherText = Box({ key: "weather", flexDirection: "row", flexShrink: 0, children: [
+      Text({ key: "lvl", color: WEATHER_TEXT[f.color] ?? f.color, bold: true, children: `${T.level[f.id]} ${T.percent(percent)}` }),
+      ...(paceText ? [Text({ key: "pace", dimColor: true, children: paceText })] : []),
+    ] });
     // Past HANDOFF_FROM_PERCENT a short caption sits under it, kept to the weather label's width so the pills do not move.
     let weatherPart = weatherText;
     if (percent >= HANDOFF_FROM_PERCENT) {
@@ -1367,7 +1422,7 @@ function gaugeWidthFor(columns, gauges, showCache) {
   let count = 0;
   if (readings.length > 0) {
     const cur = readings[readings.length - 1];
-    other += PX_PILL_CHROME + WEATHER_ICON_SIZE + PX_GAP + textPx(`${short(cur.tokens)} / ${short(cur.window)}`);
+    other += PX_PILL_CHROME + WEATHER_ICON_SIZE + CTX_BAR + 2 * PX_GAP + textPx(`${short(cur.tokens)} / ${short(cur.window)}`);
     if (readings.length >= 2) other += 2 * PX_GAP + PX_PER_CHAR + barsWidth(turnDeltas().length);
     count++;
   }
@@ -1406,22 +1461,26 @@ function drawLine(elements, surface, bodyColumns, now, lead) {
   if (readings.length > 0) {
     const cur = readings[readings.length - 1];
     const f = forecastFor(cur.percent);
-    const title = T.contextAlt(T.weather[f.id], T.percent(cur.percent), short(cur.window));
+    const title = T.contextAlt(T.level[f.id], T.percent(cur.percent), short(cur.window));
     const icon = desktop
-      ? Svg({ key: "icon", source: weatherSvg(f.id), alt: title, width: WEATHER_ICON_SIZE, height: WEATHER_ICON_SIZE })
-      : Text({ key: "icon", color: f.color, bold: true, children: f.icon });
-    const parts = [icon, Text({ key: "tokens", bold: true, children: `${short(cur.tokens)} / ${short(cur.window)}` })];
+      ? Svg({ key: "icon", source: levelSvg(f.color), alt: title, width: WEATHER_ICON_SIZE, height: WEATHER_ICON_SIZE })
+      : Text({ key: "icon", color: LEVEL_HEX[f.color], bold: true, children: f.icon });
+    const parts = [icon];
+    if (desktop) parts.push(Svg({ key: "ctxbar", source: contextBarSvg(cur, f.color), alt: title, width: CTX_BAR, height: GAUGE.height }));
+    parts.push(Text({ key: "tokens", bold: true, children: `${short(cur.tokens)} / ${short(cur.window)}` }));
     // A single reading draws no trend: the bars wait for the second turn.
     if (readings.length >= 2) {
       if (desktop) {
         parts.push(divider(Text, "s"));
-        parts.push(Svg({ key: "spark", source: barsSvg(SPARK_COLORS[f.color] ?? SPARK_COLORS.blue), alt: T.turnsAlt(turnDeltas().length), width: barsWidth(turnDeltas().length), height: SPARK.height }));
+        parts.push(Svg({ key: "spark", source: barsSvg(SPARK_COLORS[f.color] ?? SPARK_COLORS.green), alt: T.turnsAlt(turnDeltas().length), width: barsWidth(turnDeltas().length), height: SPARK.height }));
       } else {
-        parts.push(Box({ key: "spark", flexDirection: "row", children: chartText(Text, f.color) }));
+        parts.push(Box({ key: "spark", flexDirection: "row", children: chartText(Text, LEVEL_HEX[f.color]) }));
       }
     }
     const recent = turnDeltas();
-    const tipLines = recent.length > 0 ? [title, `**Last ${recent.length} turns:** ${recent.map((d) => `^^+${short(d)}^^`).join("  ")}`] : [title];
+    const tipLines = [title];
+    if (recent.length > 0) tipLines.push(`**Last ${recent.length} turns:** ${recent.map((d) => `^^+${short(d)}^^`).join("  ")}`);
+    if (desktop && avgDelta()) tipLines.push("The faint end of the bar: where the next message will likely put you.");
     blocks.push({ key: "context", tint: TINTS.context, parts, tip: tipLines.join("\n") });
   }
   for (const g of gauges) blocks.push(gaugeBlock(elements, mode, g, barWidth));
