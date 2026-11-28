@@ -1431,11 +1431,18 @@ function drawLine(elements, surface, bodyColumns, now, lead) {
     // a border brings a padding that made the band taller than the prompt box: paddingY, set
     // after it, takes the vertical part back.
     // A pill never shrinks: squeezed, the app broke "24 %" over two lines.
-    // A keyed pill is a hover scope: its card shows while the pointer is over it.
+    // The card shows only while the pointer is on the pill's icon (its first part), through a named
+    // hover scope: a pointer passing over the bar on its way up to the reply pills opens nothing.
+    const withTip = (b) => {
+      if (!b.tip) return b.parts;
+      const scope = "tip-" + b.key;
+      const [first, ...rest] = b.parts;
+      return [Box({ hover: { scope }, children: [first] }), ...rest, hoverCard(Box, Text, b.tip, scope, TIP_WIDTH + 4, 3)];
+    };
     const pills = blocks.map((b) =>
       Box({
         ...row(b),
-        children: b.tip ? [...b.parts, hoverCard(Box, Text, b.tip, undefined, TIP_WIDTH + 4, 3)] : b.parts,
+        children: withTip(b),
         // Each pill keeps its own width: a growing pill stretched across the band when it was alone.
         flexGrow: 0,
         justifyContent: "center",
