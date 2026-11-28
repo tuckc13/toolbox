@@ -534,7 +534,7 @@ export function register(on, options) {
     const now = await $.clock.now();
     const pills = drawPills($, elements, !!props.isWorking, props.bodyColumns);
     const hasUsage = readings.length > 0 || limits.list.length > 0;
-    const line = hasUsage ? drawLine(elements, e.surface, props.bodyColumns ?? 80, now) : null;
+    const line = hasUsage ? drawLine(elements, e.surface, props.bodyColumns, now) : null;
     // Mods placed after us draw below our rows; an empty drawing adds no blank line.
     const below = await next(e);
     const rows = [pills, line, isBlank(below) ? null : below].filter(Boolean);
@@ -1228,13 +1228,13 @@ function ageText(ms) {
   return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
 }
 
-function gaugeBlock({ Box, Text, Svg }, mode, g) {
+function gaugeBlock({ Box, Text, Svg }, mode, g, barWidth = GAUGE.width) {
   // The bar carries the color; the text stays in the theme's color, readable everywhere.
   const color = ICON_COLORS[g.kind] ?? ICON_COLORS.spend_limit;
   const parts = [];
   if (mode === "svg") parts.push(icon(Svg, "k", LIMIT_ICONS[g.kind] ?? "coin", color, T.icons[g.kind] ?? g.label));
   parts.push(Text({ key: "l", children: g.label }));
-  if (mode === "svg" && Svg) parts.push(Svg({ key: "g", source: svgGauge(g), alt: T.gaugeAlt(g.label, g.value), width: GAUGE.width, height: GAUGE.height }));
+  if (mode === "svg" && Svg && barWidth > 0) parts.push(Svg({ key: "g", source: svgGauge(g, barWidth), alt: T.gaugeAlt(g.label, g.value), width: barWidth, height: GAUGE.height }));
   if (mode === "text") parts.push(textGauge(Box, Text, g));
   // An old reading shows dim with a ~: it is the last known value, not a live one.
   const isStale = g.ageMs > STALE_MS;
@@ -1296,8 +1296,8 @@ function textGauge(Box, Text, g) {
 
 // Drawn gauge: solid bar up to the share used; the gap with elapsed time is hatched,
 // grey after the bar (margin left) or in the bar's color (ahead of time).
-function svgGauge(g) {
-  const { width, height } = GAUGE;
+function svgGauge(g, width = GAUGE.width) {
+  const { height } = GAUGE;
   const radius = height / 2;
   const used = (bound(g.used) / 100) * width;
   const time = g.elapsed === null ? used : (g.elapsed / 100) * width;
@@ -1320,9 +1320,42 @@ function svgGauge(g) {
 
 // ---------- Line ----------
 
-function drawLine(elements, surface, columns, now, lead) {
+// Narrowest bar worth drawing; below it the pill shows the numbers only.
+const GAUGE_MIN = 36;
+// Border and side padding of a usage pill, and a margin for the estimate.
+const PX_PILL_CHROME = 20;
+const PX_SAFETY = 24;
+const textPx = (text) => String(text).length * PX_PER_CHAR;
+
+// Width of each limit bar so that the usage row fits the band: the room left after the
+// other parts of the row (estimates in pixels, kept a little generous), shared by the bars.
+function gaugeWidthFor(columns, gauges, showCache) {
+  if (gauges.length === 0) return GAUGE.width;
+  let other = PX_ROW_PADDING + PX_SAFETY;
+  let count = 0;
+  if (readings.length > 0) {
+    const cur = readings[readings.length - 1];
+    other += PX_PILL_CHROME + WEATHER_ICON_SIZE + PX_GAP + textPx(`${short(cur.tokens)} / ${short(cur.window)}`);
+    if (readings.length >= 2) other += 2 * PX_GAP + PX_PER_CHAR + barsWidth(turnDeltas().length);
+    count++;
+  }
+  for (const g of gauges) {
+    other += PX_PILL_CHROME + ICON_SIZE + 3 * PX_GAP + textPx(g.label) + textPx(`~${g.value}`);
+    if (g.when) other += 3 * PX_GAP + PX_PER_CHAR + SMALL_ICON + textPx(g.when);
+    count++;
+  }
+  if (showCache) { other += 160; count++; }
+  if (agents.length > 0) { other += PX_PILL_CHROME + ICON_SIZE + PX_GAP + textPx(T.agents(agents.length)); count++; }
+  other += PX_GAP * Math.max(0, count - 1);
+  const each = Math.floor((columns * PX_PER_COLUMN - other) / gauges.length);
+  if (each < GAUGE_MIN) return 0;
+  return Math.min(GAUGE.width, each);
+}
+
+function drawLine(elements, surface, bodyColumns, now, lead) {
   const { Box, Text, Svg } = elements;
   const desktop = surface === "desktop" && !!Svg;
+  const columns = bodyColumns ?? 80;
   // A window that already reset starts again at 0%, with no reset time until the next reading.
   // (Hiding it left the other limit pill alone, stretched across the band.)
   const gauges = limits.list
@@ -1332,6 +1365,10 @@ function drawLine(elements, surface, columns, now, lead) {
   // Drawn bars in the app; in the terminal, characters when the line fits, otherwise no bar or detail.
   let mode = "svg";
   if (!desktop) mode = textWidth(gauges, cacheNow) <= columns - RESERVED_COLUMNS ? "text" : "none";
+
+  // In the app the bars shrink to fit the band; without a known width they keep their full size.
+  const showCache = !!cacheNow && (cacheNow.tone === "alert" || cacheNow.tone === "fast");
+  const barWidth = desktop && bodyColumns ? gaugeWidthFor(bodyColumns, gauges, showCache) : GAUGE.width;
 
   const blocks = [];
   if (readings.length > 0) {
@@ -1355,9 +1392,9 @@ function drawLine(elements, surface, columns, now, lead) {
     const tipLines = recent.length > 0 ? [title, `**Last ${recent.length} turns:** ${recent.map((d) => `^^+${short(d)}^^`).join("  ")}`] : [title];
     blocks.push({ key: "context", tint: TINTS.context, parts, tip: tipLines.join("\n") });
   }
-  for (const g of gauges) blocks.push(gaugeBlock(elements, mode, g));
+  for (const g of gauges) blocks.push(gaugeBlock(elements, mode, g, barWidth));
   // The cache pill only shows when it matters: lapsing soon, missed or expired (with the cost to rewrite).
-  if (cacheNow && (cacheNow.tone === "alert" || cacheNow.tone === "fast")) blocks.push(cacheBlock(elements, mode, cacheNow));
+  if (showCache) blocks.push(cacheBlock(elements, mode, cacheNow));
   // Agents last, shown only while some run: the blocks before them stay in place.
   if (agents.length > 0) {
     const parts = [];
