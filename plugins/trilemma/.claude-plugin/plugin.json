@@ -3,8 +3,8 @@
   "version": "0.1.7",
   "description": "A band above the prompt: three suggested next prompts, quick follow-up pills, and a usage strip.",
   "author": {
-    "name": "tuckcode",
-    "url": "https://github.com/tuckcode"
+    "name": "tuckc13",
+    "url": "https://github.com/tuckc13"
   },
   "types": "./types/index.d.ts"
 }
