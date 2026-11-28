@@ -654,7 +654,7 @@ function drawPills($, elements, isWorking, columns) {
   const { Box, Text, Button, Markdown } = elements;
   const cur = readings[readings.length - 1];
   const percent = cur ? cur.percent : 0;
-  const list = [...FOLLOW_UPS, { label: "handy", prompt: "/handy", tip: "Runs /handy: writes the session handoff and a copy-paste continue block." }];
+  const list = [...FOLLOW_UPS, { label: "handy", prompt: "Use the handy skill: write the session handoff and a copy-paste continue block.", tip: "Handy: writes the session handoff and a copy-paste continue block (the handy skill)." }];
   const send = (prompt) => () => {
     // Any pill sent: the suggestions go at once and come back with the next answer.
     clearSuggestions($);

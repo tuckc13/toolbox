@@ -129,7 +129,7 @@ To develop it without installing: `claude --plugin-dir plugins/trilemma`. Tests:
 A band above the prompt box, desktop app. It is a mod: a hooks module, with no skills or commands. Forked from Token Weather Usage by Eric Cologni (Apache-2.0).
 
 - **Weather and new session:** the context weather and percent, then `new ↗`, outlined in yellow. From 25% context it asks Claude what the handoff should include (multiple choice), then starts a fresh session with only that.
-- **Quick pills:** `next`, `tldr`, `eli5`, `opinion`, `elab`, `recap`, `handy`. Each sends one plain prompt; hover shows exactly what. `handy` runs `/handy`, so you need that skill installed.
+- **Quick pills:** `next`, `tldr`, `eli5`, `opinion`, `elab`, `recap`, `handy`. Each sends one plain prompt; hover shows exactly what. `handy` asks Claude to use the `handy` skill, which ships with this plugin (`skills/handy`): it writes a session handoff and a copy-paste continue block.
 - **Suggested replies:** after each answer, Haiku writes 3 likely replies, shown after a `✦` marker with a short label. Hover shows the full reply. Click sends it. They clear when you send a prompt. Cost: one small Haiku call (at most 300 output tokens) per answer.
 - **Usage pills:** context (the last 5 turns on hover), 5-hour and 7-day limits, and the prompt cache only when it is about to lapse or has. Hover explains the stripes, the pace and the reset time. A reading older than 15 minutes shows dim with a `~`.
 - **Narrow windows:** the least important pills fold into a `+N ▾` pill; hover it to open them.
