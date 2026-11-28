@@ -186,11 +186,11 @@ function hoverCard(Box, Text, tip, scope, minWidth, bottom, top) {
   for (const para of String(tip).split(nl)) {
     wrapVisible(para, width).split(nl).forEach((line, k) => rows.push({ line, isHead: k === 0 }));
   }
-  // Tooltip markup: ** bold, __ underline, ^^ blue (figures and times), !! amber, ## grey. A span may run
+  // Tooltip markup: ** bold, __ underline, ^^ blue (figures and times), !! amber, ## grey, ~~ the app orange. A span may run
   // across wrapped lines, so the on/off state is carried row to row and reset at each paragraph.
-  const marks = ["**", "__", "^^", "!!", "##"];
+  const marks = ["**", "__", "^^", "!!", "##", "~~"];
   const state = { bold: false, underline: false, color: undefined };
-  const colorOf = { "^^": "#7dd3fc", "!!": "#f0b429", "##": "#a3a3a3" };
+  const colorOf = { "^^": "#7dd3fc", "!!": "#f0b429", "##": "#a3a3a3", "~~": SUGGEST_COLOR };
   const lines = rows.map((row, i) => {
     if (row.isHead) { state.bold = false; state.underline = false; state.color = undefined; }
     const text = row.line;
@@ -698,6 +698,12 @@ function drawPills($, elements, isWorking, columns) {
     suggestions.forEach((s, i) => {
       if (hidden.has("sug-" + i)) return;
       const button = Button({ key: "sug-" + i, variant: "secondary", onPress: send(s.prompt), children: Text({ children: s.label }) });
+      // The recommended reply: ringed in the app's orange; its card says why, under the prompt.
+      if (s.recommended) {
+        const tip = s.prompt + String.fromCharCode(10) + "~~**Recommended**~~" + (s.why ? " · " + s.why : "");
+        children.push(tintedPill(Box, "sug-wrap-" + i, SUGGEST_RING, button, hoverCard(Box, Text, tip, undefined, SUGGEST_CARD_WIDTH + 4, undefined, 1)));
+        return;
+      }
       children.push(Box({ key: "sug-wrap-" + i, flexShrink: 0, children: [button, hoverCard(Box, Text, s.prompt, undefined, SUGGEST_CARD_WIDTH + 4, undefined, 1)] }));
     });
   }
@@ -774,6 +780,7 @@ const SUGGEST_PROMPT = [
   "Output exactly 3 lines, each as: label | prompt",
   "The label is one lowercase word, at most 7 characters, naming the prompt (two very short words only if one will not do).",
   "The prompt is what I would type: first person, imperative, specific, under 120 characters.",
+  "Then one more line: best | N | why, where N (1, 2 or 3) is the prompt I am most likely to send and why is a reason under 60 characters.",
   "No numbering, bullets, quotes or other text.",
 ].join(" ");
 
@@ -798,17 +805,27 @@ function suggestionTranscript(messages) {
     .join("\n\n");
 }
 
-// "label | prompt" lines to { label, prompt }; lines without a bar are skipped.
+// "label | prompt" lines to { label, prompt }; lines without a bar are skipped. A "best | N | why"
+// line marks the recommended one: it moves to the front (the last pill to fold away) with its reason.
 function parseSuggestions(text) {
   const out = [];
+  let best = null;
   for (const raw of String(text).split("\n")) {
     const line = raw.trim().replace(/^(\d+[.)]|[-*•])\s*/, "");
+    const m = line.match(/^best\s*\|\s*(\d)\s*(?:\|\s*(.*))?$/i);
+    if (m) {
+      best = { index: Number(m[1]) - 1, why: (m[2] ?? "").trim().replace(/^["'`]|["'`]$/g, "") };
+      continue;
+    }
     const bar = line.indexOf("|");
-    if (bar < 1) continue;
+    if (bar < 1 || out.length === SUGGEST_COUNT) continue;
     const label = line.slice(0, bar).trim().toLowerCase().replace(/^["'`]|["'`]$/g, "").slice(0, SUGGEST_LABEL_MAX);
     const prompt = line.slice(bar + 1).trim().replace(/^["'`]|["'`]$/g, "");
     if (label && prompt) out.push({ label, prompt });
-    if (out.length === SUGGEST_COUNT) break;
+  }
+  if (best && best.index >= 0 && best.index < out.length) {
+    const [pick] = out.splice(best.index, 1);
+    out.unshift({ ...pick, recommended: true, why: best.why });
   }
   return out;
 }
@@ -817,7 +834,7 @@ function parseSuggestions(text) {
 // Wraps like wrapText, but counts only the visible characters: the tooltip markup (** __ ^^ !! ##)
 // takes no room on screen.
 function wrapVisible(text, width) {
-  const marks = ["**", "__", "^^", "!!", "##"];
+  const marks = ["**", "__", "^^", "!!", "##", "~~"];
   const visible = (word) => marks.reduce((n, m) => n - 2 * (word.split(m).length - 1), word.length);
   const lines = [];
   let line = "";
