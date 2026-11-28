@@ -269,6 +269,8 @@ const PACE_ALERT = 15;
 const USED_ALERT = 90;
 // Limits belong to the account: the latest reading, across sessions, lives in $.store.
 const SHARED_KEY = "limits";
+// Set once the first-load hint about the ringed icons has shown.
+const HOVER_HINT_KEY = "hoverHintShown";
 
 // Latest known reading: { at (ms), list: SessionRateLimit[] }.
 let limits = { at: 0, list: [] };
@@ -414,6 +416,15 @@ export function register(on, options) {
     cacheEnv = await cacheEnvOf($);
     turnsKey = TURNS_PREFIX + (await $.session.id());
     await restoreTurns($);
+    // Once ever, across sessions: the ringed icons open the details.
+    try {
+      if (!(await $.store.get(HOVER_HINT_KEY))) {
+        await $.store.set(HOVER_HINT_KEY, true);
+        $.ui.toast("Hover the ringed icons on the usage pills for details.");
+      }
+    } catch {
+      // No store: no hint.
+    }
     const usage = await $.session.usage();
     pushReading(usage.context);
     cost = usage.cost?.usd ?? null;
@@ -1438,7 +1449,22 @@ function drawLine(elements, surface, bodyColumns, now, lead) {
     const withTip = (b) => {
       if (!b.tip) return b.parts;
       const [first, ...rest] = b.parts;
-      return [Box({ key: "tip-" + b.key, flexShrink: 0, children: [first, hoverCard(Box, Text, b.tip, undefined, TIP_WIDTH + 4, 3)] }), ...rest];
+      // A faint round ring around the icon says it can be hovered; under the pointer it turns solid
+      // and fills. No padding up or down, so the pill keeps its height.
+      const faint = b.tint[1].replace(/[\d.]+\)$/, "0.4)");
+      return [
+        Box({
+          key: "tip-" + b.key,
+          flexShrink: 0,
+          paddingX: 0,
+          paddingY: 0,
+          borderStyle: "round",
+          borderColor: faint,
+          hover: { borderColor: b.tint[1], backgroundColor: b.tint[0] },
+          children: [first, hoverCard(Box, Text, b.tip, undefined, TIP_WIDTH + 4, 3)],
+        }),
+        ...rest,
+      ];
     };
     const pills = blocks.map((b) =>
       Box({
