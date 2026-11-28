@@ -685,9 +685,9 @@ function drawPills($, elements, isWorking, columns) {
         clearSuggestions($);
         $.prompt.submit({ text: RELAY_PROMPT, asUser: true }).catch((err) => $.ui.toast("could not send the prompt: " + String((err && err.message) || err).slice(0, 160)));
       };
-      // "new ↗": a grey pill like the others, its label in yellow. The desktop draws its own native
-      // button even for a plain one, so an outline drawn around it never lined up with its edge.
-      const label = Button({ key: "pill-handoff", variant: "secondary", onPress: relayPress, children: Text({ bold: true, color: NEW_OUTLINE, children: "new ↗" }) });
+      // "new ↗": the app's primary button, filled in its accent color and the size of the other pills.
+      // (A mod can't color the edge of the desktop's native button; an outline around it never lined up.)
+      const label = Button({ key: "pill-handoff", variant: "primary", onPress: relayPress, children: Text({ children: "new ↗" }) });
       children.push(Box({ key: "relay-wrap", flexShrink: 0, children: [label, hoverCard(Box, Text, "Start a new session with a handoff. Claude asks what to include first.", undefined, TIP_WIDTH + 4, undefined, 1)] }));
     }
   }
