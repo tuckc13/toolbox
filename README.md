@@ -4,7 +4,7 @@ Tuck's Claude Code plugins. This repo is a plugin marketplace. Add it once, then
 
 ## Install
 
-The repo is public. Anyone can add the marketplace. The `stepack` plugin lives in a private repo, so it needs GitHub access to [tuckcode/stepack](https://github.com/tuckcode/stepack).
+The repo is public. Anyone can add the marketplace.
 
 In Claude Code, add the marketplace:
 
@@ -44,7 +44,20 @@ Skill commands change from `/opus-refiner:<skill>` to `/best-practices:<skill>`.
 | `code-review-flow` | A code review process for agent-written code. Based on Anthropic's [How the Claude Code team does code review](https://claude.dev/blog/solving-code-review-at-anthropic/). Adds skills to verify work, review with a vote of verifiers, run a security pass, cap review rounds, pick a risk tier, write PR bodies, and turn incidents into evals. |
 | `trilemma` | A band above the prompt with 3 suggested next prompts, quick follow-up pills, and a one-line usage strip for context and rate limits. |
 | `skill-pills` | A band above the prompt: quick-send pills, a new-session handoff, three suggested replies, and context and rate-limit pills. Forked from Token Weather Usage. |
-| `stepack` | Plain, exact English for your agent. Lives in [tuckcode/stepack](https://github.com/tuckcode/stepack), a private repo. Ask Tuck for access. |
+| `nutshell` | Short chat replies in plain, everyday words: the result first, then 5 bullets or fewer. Files, docs, and commits keep their own style. See [nutshell](#nutshell). |
+
+## nutshell
+
+An output style for chat replies. Install it and it is on: the style sets `force-for-plugin`, so it replaces your `outputStyle` setting while the plugin is enabled. To turn it off, disable the plugin.
+
+The rules are in [`output-styles/nutshell.md`](plugins/nutshell/output-styles/nutshell.md): lead with the result, plain words, explain a technical term the first time, link to files in place of pasting them, one question at a time, and full detail only on request.
+
+**Upgrading from stepack:** `nutshell` replaces the `cave-ste` voice of stepack. Uninstall stepack, remove its hooks and `STEPACK_DEFAULT_VOICE` from your settings, and remove an `outputStyle` that names a local copy of Cave STE.
+
+```
+/plugin uninstall stepack@toolbox
+/plugin install nutshell@toolbox
+```
 
 ## best-practices
 

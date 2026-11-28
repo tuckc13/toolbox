@@ -37,12 +37,9 @@
       "category": "interface"
     },
     {
-      "name": "stepack",
-      "source": {
-        "source": "url",
-        "url": "https://github.com/tuckcode/stepack.git"
-      },
-      "description": "Plain, exact English for your agent: ASD-STE100 voice skills and lean-code skills.",
+      "name": "nutshell",
+      "source": "./plugins/nutshell",
+      "description": "Short chat replies in plain, everyday words: the result first, then a few bullets. Files keep their own style.",
       "category": "writing"
     }
   ]

@@ -1,0 +1,10 @@
+{
+  "name": "nutshell",
+  "displayName": "Nutshell",
+  "version": "1.0.0",
+  "description": "Short chat replies in plain, everyday words: the result first, then a few bullets. Files keep their own style.",
+  "author": { "name": "tuckcode", "url": "https://github.com/tuckcode" },
+  "repository": "https://github.com/tuckcode/toolbox",
+  "license": "MIT",
+  "keywords": ["output-style", "concise", "plain-language", "replies"]
+}
