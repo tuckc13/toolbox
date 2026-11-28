@@ -1323,8 +1323,11 @@ function svgGauge(g) {
 function drawLine(elements, surface, columns, now, lead) {
   const { Box, Text, Svg } = elements;
   const desktop = surface === "desktop" && !!Svg;
-  // A window that already reset has no valid reading: hidden until the next one.
-  const gauges = limits.list.filter((limit) => !(Date.parse(limit.resetsAt ?? "") <= now)).map((limit) => gaugeOf(limit, now));
+  // A window that already reset starts again at 0%, with no reset time until the next reading.
+  // (Hiding it left the other limit pill alone, stretched across the band.)
+  const gauges = limits.list
+    .map((limit) => (Date.parse(limit.resetsAt ?? "") <= now ? { ...limit, percentUsed: 0, resetsAt: null } : limit))
+    .map((limit) => gaugeOf(limit, now));
   const cacheNow = cacheState(now);
   // Drawn bars in the app; in the terminal, characters when the line fits, otherwise no bar or detail.
   let mode = "svg";
@@ -1375,9 +1378,8 @@ function drawLine(elements, surface, columns, now, lead) {
       Box({
         ...row(b),
         children: b.tip ? [...b.parts, hoverCard(Box, Text, b.tip, undefined, TIP_WIDTH + 4, 3)] : b.parts,
-        // Pills share the row's spare width, their content centered.
-        // Only the limit pills grow (their bars take the room); the context pill keeps its own width.
-        flexGrow: b.kind === "context" || b.key === "context" ? 0 : 1,
+        // Each pill keeps its own width: a growing pill stretched across the band when it was alone.
+        flexGrow: 0,
         justifyContent: "center",
         flexShrink: 0,
         paddingX: "xs",
