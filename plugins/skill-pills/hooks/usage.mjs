@@ -701,14 +701,11 @@ function drawPills($, elements, isWorking, columns) {
     children.push(Text({ key: "sug-divider", color: SUGGEST_COLOR, bold: true, children: "✦" }));
     suggestions.forEach((s, i) => {
       if (hidden.has("sug-" + i)) return;
-      const button = Button({ key: "sug-" + i, variant: "secondary", onPress: send(s.prompt), children: Text({ children: s.label }) });
-      // The recommended reply: ringed in the app's orange; its card says why, under the prompt.
-      if (s.recommended) {
-        const tip = s.prompt + String.fromCharCode(10) + "~~**Recommended**~~" + (s.why ? " · " + s.why : "");
-        children.push(tintedPill(Box, "sug-wrap-" + i, SUGGEST_RING, button, hoverCard(Box, Text, tip, undefined, SUGGEST_CARD_WIDTH + 4, undefined, 1), true));
-        return;
-      }
-      children.push(Box({ key: "sug-wrap-" + i, flexShrink: 0, children: [button, hoverCard(Box, Text, s.prompt, undefined, SUGGEST_CARD_WIDTH + 4, undefined, 1)] }));
+      // The recommended reply: the app's primary button (its accent color, the size of the grey
+      // pills; an outline laid over a button never matched its height). Its card says why, under the prompt.
+      const button = Button({ key: "sug-" + i, variant: s.recommended ? "primary" : "secondary", onPress: send(s.prompt), children: Text({ children: s.label }) });
+      const tip = s.recommended ? s.prompt + String.fromCharCode(10) + "~~**Recommended**~~" + (s.why ? " · " + s.why : "") : s.prompt;
+      children.push(Box({ key: "sug-wrap-" + i, flexShrink: 0, children: [button, hoverCard(Box, Text, tip, undefined, SUGGEST_CARD_WIDTH + 4, undefined, 1)] }));
     });
   }
   // Pills that did not fit: folded into one "+N" pill; hover it to open them.
