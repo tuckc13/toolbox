@@ -1321,7 +1321,7 @@ function svgGauge(g, width = GAUGE.width) {
 // ---------- Line ----------
 
 // Narrowest bar worth drawing; below it the pill shows the numbers only.
-const GAUGE_MIN = 36;
+const GAUGE_MIN = 16;
 // Border and side padding of a usage pill, and a margin for the estimate.
 const PX_PILL_CHROME = 20;
 const PX_SAFETY = 24;
