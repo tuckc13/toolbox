@@ -701,7 +701,7 @@ function drawPills($, elements, isWorking, columns) {
       // The recommended reply: ringed in the app's orange; its card says why, under the prompt.
       if (s.recommended) {
         const tip = s.prompt + String.fromCharCode(10) + "~~**Recommended**~~" + (s.why ? " · " + s.why : "");
-        children.push(tintedPill(Box, "sug-wrap-" + i, SUGGEST_RING, button, hoverCard(Box, Text, tip, undefined, SUGGEST_CARD_WIDTH + 4, undefined, 1)));
+        children.push(tintedPill(Box, "sug-wrap-" + i, SUGGEST_RING, button, hoverCard(Box, Text, tip, undefined, SUGGEST_CARD_WIDTH + 4, undefined, 1), true));
         return;
       }
       children.push(Box({ key: "sug-wrap-" + i, flexShrink: 0, children: [button, hoverCard(Box, Text, s.prompt, undefined, SUGGEST_CARD_WIDTH + 4, undefined, 1)] }));
