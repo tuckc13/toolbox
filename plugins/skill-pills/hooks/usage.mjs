@@ -658,7 +658,11 @@ function drawPills($, elements, isWorking, columns) {
   const send = (prompt) => () => {
     // Any pill sent: the suggestions go at once and come back with the next answer.
     clearSuggestions($);
-    $.prompt.submit({ text: prompt, asUser: true }).catch((err) => $.ui.toast("could not send the prompt: " + String((err && err.message) || err).slice(0, 160)));
+    const fail = (err) => $.ui.toast("could not send the prompt: " + String((err && err.message) || err).slice(0, 160));
+    // prompt.submit refuses a slash command: run it as the person typing it would.
+    const slash = String(prompt).match(/^\/(\S+)\s*([\s\S]*)$/);
+    if (slash) $.command.run({ command: slash[1], args: slash[2] }).catch(fail);
+    else $.prompt.submit({ text: prompt, asUser: true }).catch(fail);
   };
   const shownSuggestions = suggestions.length > 0 && !isWorking ? suggestions : [];
   const hidden = hiddenPills(columns, !!cur, percent, list, shownSuggestions);
