@@ -25,6 +25,7 @@ const TEXT = {
     percent: (n) => `${n}%`,
     labels: { five_hour: "5h", seven_day: "7d", spend_limit: "$" },
     day: "d",
+    minute: "m",
     contextAlt: (word, percent, window) => `${word} · ${percent} of ${window}`,
     turnsAlt: (n) => `Tokens added by the last ${n} prompts`,
     gaugeAlt: (label, value) => `${label}: ${value} used`,
@@ -66,6 +67,7 @@ const TEXT = {
     percent: (n) => `${n} %`,
     labels: { five_hour: "5h", seven_day: "7j", spend_limit: "$" },
     day: "j",
+    minute: "",
     contextAlt: (word, percent, window) => `${word} · ${percent} de ${window}`,
     turnsAlt: (n) => `Tokens ajoutés par les ${n} derniers prompts`,
     gaugeAlt: (label, value) => `${label} : ${value} consommés`,
@@ -965,14 +967,14 @@ function gaugeOf(limit, now) {
   return { ageMs, resetMs, left, spanMs: span, kind: limit.kind, label: T.labels[limit.kind] ?? limit.kind, used, elapsed, tone, value: T.percent(Math.round(used)), when, resetAt };
 }
 
-// 3h02, 42 min, 2d23h (2j23h in French).
+// 3h02m, 42 min, 2d23h (3h02 and 2j23h in French).
 function duration(ms) {
   const minutes = Math.round(ms / MINUTE);
   if (minutes < 60) return `${minutes} min`;
   const days = Math.floor(minutes / 1440);
   const hours = Math.floor((minutes % 1440) / 60);
   if (days > 0) return `${days}${T.day}${String(hours).padStart(2, "0")}h`;
-  return `${hours}h${String(minutes % 60).padStart(2, "0")}`;
+  return `${hours}h${String(minutes % 60).padStart(2, "0")}${T.minute}`;
 }
 
 // 24-hour time in the machine's time zone; UTC when the runtime has no time zone data.
