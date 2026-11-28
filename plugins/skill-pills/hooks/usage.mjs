@@ -186,11 +186,11 @@ function hoverCard(Box, Text, tip, scope, minWidth, bottom, top) {
   for (const para of String(tip).split(nl)) {
     wrapVisible(para, width).split(nl).forEach((line, k) => rows.push({ line, isHead: k === 0 }));
   }
-  // Tooltip markup: ** bold, __ underline, ^^ blue (figures and times), !! amber, ## grey, ~~ the app orange. A span may run
+  // Tooltip markup: ** bold, __ underline, ^^ Claude orange (figures and times, the theme key, so it follows the theme), !! amber, ## grey, ~~ the app orange. A span may run
   // across wrapped lines, so the on/off state is carried row to row and reset at each paragraph.
   const marks = ["**", "__", "^^", "!!", "##", "~~"];
   const state = { bold: false, underline: false, color: undefined };
-  const colorOf = { "^^": "#7dd3fc", "!!": "#f0b429", "##": "#a3a3a3", "~~": SUGGEST_COLOR };
+  const colorOf = { "^^": "claude", "!!": "#f0b429", "##": "#a3a3a3", "~~": SUGGEST_COLOR };
   const lines = rows.map((row, i) => {
     if (row.isHead) { state.bold = false; state.underline = false; state.color = undefined; }
     const text = row.line;
