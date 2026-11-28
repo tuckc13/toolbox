@@ -354,17 +354,17 @@ const TONES = {
 const TRACK = "rgba(127,127,127,0.2)";
 // Hatching of the gap when using slower than time: grey stripes on the gauge's track.
 const HATCH = { back: "rgba(127,127,127,0.16)", line: "rgba(127,127,127,0.6)" };
-// Desktop pills: a light tint and a slightly stronger outline per block.
+// Desktop pills: a light tint and a strong outline per block, readable on light and dark themes.
 const TINTS = {
-  context: ["rgba(47,104,192,0.10)", "rgba(47,104,192,0.28)"],
-  five_hour: ["rgba(63,166,107,0.13)", "rgba(63,166,107,0.32)"],
-  seven_day: ["rgba(140,100,210,0.13)", "rgba(140,100,210,0.32)"],
-  spend_limit: ["rgba(184,140,40,0.13)", "rgba(184,140,40,0.34)"],
-  calm: ["rgba(27,161,196,0.11)", "rgba(27,161,196,0.30)"],
-  fast: ["rgba(217,150,43,0.14)", "rgba(217,150,43,0.36)"],
-  alert: ["rgba(214,69,69,0.12)", "rgba(214,69,69,0.36)"],
-  cost: ["rgba(184,140,40,0.13)", "rgba(184,140,40,0.34)"],
-  agents: ["rgba(196,80,127,0.11)", "rgba(196,80,127,0.32)"],
+  context: ["rgba(47,104,192,0.10)", "rgba(47,104,192,0.7)"],
+  five_hour: ["rgba(63,166,107,0.13)", "rgba(63,166,107,0.7)"],
+  seven_day: ["rgba(140,100,210,0.13)", "rgba(140,100,210,0.7)"],
+  spend_limit: ["rgba(184,140,40,0.13)", "rgba(184,140,40,0.7)"],
+  calm: ["rgba(27,161,196,0.11)", "rgba(27,161,196,0.7)"],
+  fast: ["rgba(217,150,43,0.14)", "rgba(217,150,43,0.7)"],
+  alert: ["rgba(214,69,69,0.12)", "rgba(214,69,69,0.7)"],
+  cost: ["rgba(184,140,40,0.13)", "rgba(184,140,40,0.7)"],
+  agents: ["rgba(196,80,127,0.11)", "rgba(196,80,127,0.7)"],
 };
 // Small outlined icons in the app, each in its pill's color (the alt text is required: a
 // drawing without one is dropped). The clock before a reset time takes the pill's color too.
