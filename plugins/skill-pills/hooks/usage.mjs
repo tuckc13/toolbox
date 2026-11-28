@@ -153,32 +153,71 @@ const WEATHER_ICON_COLORS = { clear: "#e0b000", cloudy: "#8ea3b8", showers: "#2f
 // hidden until the pointer is over the pill, drawn above the band, in the app theme's own
 // background and outline colors (tested in the app against a fixed dark card: this one reads better).
 const CARD = { back: "background", line: "subtle" };
+// The card behind the "+N" pill: the hidden pills in a tidy row, opening below it and growing leftward
+// (the pill sits at the right end of the row). It belongs to the pill's hover group, so it stays open
+// while the pointer is on it.
+function menuCard(Box, items) {
+  return Box({
+    position: "absolute",
+    top: 1,
+    right: 0,
+    display: "none",
+    hover: { display: "flex" },
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1,
+    rowGap: 1,
+    paddingX: 1,
+    paddingY: 1,
+    borderStyle: "round",
+    borderColor: CARD.line,
+    backgroundColor: CARD.back,
+    children: items,
+  });
+}
+
 function hoverCard(Box, Text, tip, scope, minWidth, bottom, top) {
   const nl = String.fromCharCode(10);
   const width = (minWidth ?? TIP_WIDTH + 4) - 4;
   // Each paragraph wraps to the card width; the first line of one may open with a bold label ("Sends:").
   const rows = [];
   for (const para of String(tip).split(nl)) {
-    wrapText(para, width).split(nl).forEach((line, k) => rows.push({ line, isHead: k === 0 }));
+    wrapVisible(para, width).split(nl).forEach((line, k) => rows.push({ line, isHead: k === 0 }));
   }
-  // **bold** spans may run across wrapped lines, so the on/off state is carried row to row.
-  let isBold = false;
+  // Tooltip markup: ** bold, __ underline, ^^ blue (figures and times), !! amber, ## grey. A span may run
+  // across wrapped lines, so the on/off state is carried row to row and reset at each paragraph.
+  const marks = ["**", "__", "^^", "!!", "##"];
+  const state = { bold: false, underline: false, color: undefined };
+  const colorOf = { "^^": "#7dd3fc", "!!": "#f0b429", "##": "#a3a3a3" };
   const lines = rows.map((row, i) => {
-    if (row.isHead) isBold = false;
-    if (row.line.includes("**")) {
-      const children = [];
-      row.line.split("**").forEach((part, k) => {
-        if (k > 0) isBold = !isBold;
-        if (part) children.push(isBold ? Text({ bold: true, children: part }) : part);
-      });
-      return Text({ key: "t" + i, children });
+    if (row.isHead) { state.bold = false; state.underline = false; state.color = undefined; }
+    const text = row.line;
+    const hasMark = marks.some((m) => text.includes(m));
+    if (!hasMark) {
+      const colon = row.isHead ? text.indexOf(": ") : -1;
+      if (colon >= 3 && colon <= 26) {
+        return Text({ key: "t" + i, children: [Text({ bold: true, children: text.slice(0, colon + 1) }), text.slice(colon + 1)] });
+      }
     }
-    if (isBold) return Text({ key: "t" + i, bold: true, children: row.line });
-    const colon = row.isHead ? row.line.indexOf(": ") : -1;
-    if (colon >= 3 && colon <= 26) {
-      return Text({ key: "t" + i, children: [Text({ bold: true, children: row.line.slice(0, colon + 1) }), row.line.slice(colon + 1)] });
+    const children = [];
+    let buf = "";
+    const flush = () => {
+      if (!buf) return;
+      const styled = state.bold || state.underline || state.color;
+      children.push(styled ? Text({ bold: state.bold, underline: state.underline, ...(state.color ? { color: state.color } : {}), children: buf }) : buf);
+      buf = "";
+    };
+    for (let p = 0; p < text.length; p++) {
+      const two = text.slice(p, p + 2);
+      if (!marks.includes(two)) { buf += text[p]; continue; }
+      flush();
+      if (two === "**") state.bold = !state.bold;
+      else if (two === "__") state.underline = !state.underline;
+      else state.color = state.color === colorOf[two] ? undefined : colorOf[two];
+      p++;
     }
-    return Text({ key: "t" + i, children: row.line });
+    flush();
+    return Text({ key: "t" + i, children: children.length ? children : text });
   });
   // No key: a keyed Box would scope its own hover, and a hidden one is never hovered.
   return Box({
@@ -493,7 +532,7 @@ export function register(on, options) {
     if (props.hasSurvey) return next(e);
     const elements = $.ui.resolve(e);
     const now = await $.clock.now();
-    const pills = drawPills($, elements, !!props.isWorking);
+    const pills = drawPills($, elements, !!props.isWorking, props.bodyColumns);
     const hasUsage = readings.length > 0 || limits.list.length > 0;
     const line = hasUsage ? drawLine(elements, e.surface, props.bodyColumns ?? 80, now) : null;
     // Mods placed after us draw below our rows; an empty drawing adds no blank line.
@@ -548,7 +587,68 @@ const FOLLOW_UPS = [
   { label: "recap", prompt: "Recap the whole session so far." },
 ];
 
-function drawPills($, elements, isWorking) {
+// The caption under the weather: a recommendation that firms up, and warms in color, as the context fills.
+function contextNote(percent) {
+  if (percent >= 75) return { text: "start a new session now", color: "#ff6b6b" };
+  if (percent >= 50) return { text: "new session recommended", color: "#f0883e" };
+  return { text: "consider a new session", color: undefined };
+}
+
+// Hover text for the weather: what carrying the context costs. Prices are API list prices, so on a
+// subscription they are equivalents, not a bill.
+function weatherTip(cur) {
+  const lines = [`**Context:** ^^${short(cur.tokens)}^^ of ^^${short(cur.window)}^^ tokens (^^${Math.round(cur.percent)}%^^).`];
+  const price = cache ? priceOf(cache.model) : null;
+  if (price) lines.push(`**Every message** re-reads all of it: **^^${approx((cur.tokens * price.read) / 1e6)}^^** at cache prices.`);
+  if (lastPrompt5h !== null && lastPrompt5h >= 0.1) lines.push(`**Last message:** about ^^${lastPrompt5h.toFixed(1)}^^ points of the 5-hour limit.`);
+  if (cur.percent >= HANDOFF_FROM_PERCENT) lines.push("**A new session** starts from the base load (system prompt, tools, memory), so each message costs far less.");
+  return lines.join(String.fromCharCode(10));
+}
+
+// Narrow windows: hide the least important pills, last to go first, until the first row fits. Widths are
+// estimates in pixels (the app reports the band in character cells), kept a little generous.
+const PX_PER_COLUMN = 8.4;
+const PX_PER_CHAR = 7;
+const PX_BUTTON_CHROME = 17;
+const PX_GAP = 8;
+const PX_ROW_PADDING = 16;
+const PX_WEATHER = 110;
+const PX_WEATHER_NOTE = 150;
+const PX_NEW = 72;
+const PX_STAR = 14;
+const PX_MORE = 52;
+// Dropped in this order; the weather label, new and handy always stay.
+const DROP_ORDER = ["opinion", "recap", "elab", "eli5", "tldr", "sug-2", "sug-1", "sug-0", "next"];
+
+function hiddenPills(columns, hasWeather, percent, quick, suggested) {
+  const hidden = new Set();
+  if (!columns) return hidden;
+  const pill = (label) => label.length * PX_PER_CHAR + PX_BUTTON_CHROME;
+  const widths = new Map();
+  quick.forEach((p) => widths.set(p.label, pill(p.label)));
+  suggested.forEach((p, i) => widths.set("sug-" + i, pill(p.label)));
+  const fixed = (hasWeather ? (percent >= HANDOFF_FROM_PERCENT ? PX_WEATHER_NOTE : PX_WEATHER) : 0) + (hasWeather && percent >= HANDOFF_FROM_PERCENT ? PX_NEW : 0);
+  const total = () => {
+    let sum = fixed + PX_ROW_PADDING;
+    let count = fixed ? (percent >= HANDOFF_FROM_PERCENT ? 2 : 1) : 0;
+    for (const [id, w] of widths) {
+      if (hidden.has(id)) continue;
+      sum += w;
+      count++;
+    }
+    if (suggested.some((_, i) => !hidden.has("sug-" + i))) { sum += PX_STAR; count++; }
+    if (hidden.size > 0) { sum += PX_MORE; count++; }
+    return sum + PX_GAP * Math.max(0, count - 1);
+  };
+  const room = columns * PX_PER_COLUMN;
+  for (const id of DROP_ORDER) {
+    if (total() <= room) break;
+    if (widths.has(id)) hidden.add(id);
+  }
+  return hidden;
+}
+
+function drawPills($, elements, isWorking, columns) {
   const { Box, Text, Button, Markdown } = elements;
   const cur = readings[readings.length - 1];
   const percent = cur ? cur.percent : 0;
@@ -558,10 +658,21 @@ function drawPills($, elements, isWorking) {
     clearSuggestions($);
     $.prompt.submit({ text: prompt, asUser: true }).catch((err) => $.ui.toast("could not send the prompt: " + String((err && err.message) || err).slice(0, 160)));
   };
+  const shownSuggestions = suggestions.length > 0 && !isWorking ? suggestions : [];
+  const hidden = hiddenPills(columns, !!cur, percent, list, shownSuggestions);
   const children = [];
   if (cur) {
     const f = forecastFor(percent);
-    children.push(Text({ key: "weather", color: WEATHER_TEXT[f.color] ?? f.color, bold: true, children: `${f.icon} ${T.weather[f.id]} ${T.percent(percent)}` }));
+    const weatherText = Text({ key: "weather", color: WEATHER_TEXT[f.color] ?? f.color, bold: true, children: `${f.icon} ${T.weather[f.id]} ${T.percent(percent)}` });
+    // Past HANDOFF_FROM_PERCENT a short caption sits under it, kept to the weather label's width so the pills do not move.
+    let weatherPart = weatherText;
+    if (percent >= HANDOFF_FROM_PERCENT) {
+      const note = contextNote(percent);
+      const captionProps = { key: "weather-note", size: "caption", children: note.text };
+      weatherPart = Box({ key: "weather-col", flexDirection: "column", flexShrink: 0, children: [weatherText, Text(note.color ? { ...captionProps, color: note.color } : { ...captionProps, dimColor: true })] });
+    }
+    // Hover the weather for what the context costs.
+    children.push(Box({ key: "weather-wrap", flexShrink: 0, children: [weatherPart, hoverCard(Box, Text, weatherTip(cur), undefined, TIP_WIDTH + 4, undefined, 1)] }));
     // Relay (new-session handoff) from HANDOFF_FROM_PERCENT: a normal button.
     if (percent >= HANDOFF_FROM_PERCENT) {
       const relayPress = () => {
@@ -569,22 +680,35 @@ function drawPills($, elements, isWorking) {
         $.prompt.submit({ text: RELAY_PROMPT, asUser: true }).catch((err) => $.ui.toast("could not send the prompt: " + String((err && err.message) || err).slice(0, 160)));
       };
       // "new ↗": a text link right after the weather label (no pill). The app draws links itself.
-      const label = Button({ key: "pill-handoff", plain: true, onPress: relayPress, children: Text({ children: "new ↗" }) });
-      children.push(Box({ key: "relay-wrap", flexShrink: 0, alignItems: "center", paddingX: 1, paddingY: 0, borderStyle: "single", borderColor: NEW_OUTLINE, children: [label, hoverCard(Box, Text, "Start a new session with a handoff. Claude asks what to include first.", undefined, TIP_WIDTH + 4, undefined, 1)] }));
+      const label = Button({ key: "pill-handoff", plain: true, onPress: relayPress, children: Text({ children: " new ↗ " }) });
+      children.push(Box({ key: "relay-wrap", flexShrink: 0, alignItems: "center", paddingX: 0, paddingY: 0, borderStyle: "single", borderColor: NEW_OUTLINE, children: [label, hoverCard(Box, Text, "Start a new session with a handoff. Claude asks what to include first.", undefined, TIP_WIDTH + 4, undefined, 1)] }));
     }
   }
   for (const p of list) {
+    if (hidden.has(p.label)) continue;
     const tip = p.tip ?? "Sends: " + p.prompt;
     children.push(Box({ key: "pill-wrap-" + p.label, flexShrink: 0, children: [Button({ key: "pill-" + p.label, variant: "secondary", onPress: send(p.prompt), children: Text({ children: p.label }) }), hoverCard(Box, Text, tip, undefined, TIP_WIDTH + 4, undefined, 1)] }));
   }
   // Haiku's suggested replies, after a divider, ringed in clay orange. Hover shows the full reply.
   // Hidden while a turn runs; Haiku writes new ones when the answer lands.
-  if (suggestions.length > 0 && !isWorking) {
+  if (shownSuggestions.some((_, i) => !hidden.has("sug-" + i))) {
     children.push(Text({ key: "sug-divider", color: SUGGEST_COLOR, bold: true, children: "✦" }));
     suggestions.forEach((s, i) => {
+      if (hidden.has("sug-" + i)) return;
       const button = Button({ key: "sug-" + i, variant: "secondary", onPress: send(s.prompt), children: Text({ children: s.label }) });
       children.push(Box({ key: "sug-wrap-" + i, flexShrink: 0, children: [button, hoverCard(Box, Text, s.prompt, undefined, SUGGEST_CARD_WIDTH + 4, undefined, 1)] }));
     });
+  }
+  // Pills that did not fit: folded into one "+N" pill; hover it to open them.
+  if (hidden.size > 0) {
+    const items = [];
+    for (const p of list) {
+      if (hidden.has(p.label)) items.push(Button({ key: "more-" + p.label, variant: "secondary", onPress: send(p.prompt), children: Text({ children: p.label }) }));
+    }
+    shownSuggestions.forEach((s, i) => {
+      if (hidden.has("sug-" + i)) items.push(Button({ key: "more-sug-" + i, variant: "secondary", onPress: send(s.prompt), children: Text({ children: "✦ " + s.label }) }));
+    });
+    children.push(Box({ key: "more-wrap", flexShrink: 0, children: [Button({ key: "more-pill", variant: "secondary", onPress: () => {}, children: Text({ children: "+" + items.length + " ▾" }) }), menuCard(Box, items)] }));
   }
   return Box({ key: "skill-pills", flexDirection: "row", alignItems: "center", columnGap: 1, paddingX: 1, children });
 }
@@ -688,6 +812,29 @@ function parseSuggestions(text) {
 }
 
 // Breaks a reply into card lines of about `width` characters.
+// Wraps like wrapText, but counts only the visible characters: the tooltip markup (** __ ^^ !! ##)
+// takes no room on screen.
+function wrapVisible(text, width) {
+  const marks = ["**", "__", "^^", "!!", "##"];
+  const visible = (word) => marks.reduce((n, m) => n - 2 * (word.split(m).length - 1), word.length);
+  const lines = [];
+  let line = "";
+  let lineLen = 0;
+  for (const word of String(text).split(" ").filter(Boolean)) {
+    const len = visible(word);
+    if (line && lineLen + 1 + len > width) {
+      lines.push(line);
+      line = word;
+      lineLen = len;
+      continue;
+    }
+    line = line ? `${line} ${word}` : word;
+    lineLen = line === word ? len : lineLen + 1 + len;
+  }
+  if (line) lines.push(line);
+  return lines.join(String.fromCharCode(10));
+}
+
 function wrapText(text, width) {
   const lines = [];
   let line = "";
@@ -1046,22 +1193,28 @@ const TIP_WIDTH = 44;
 // What the stripes mean, the pace, the reset time, and how old the reading is.
 function gaugeTip(g) {
   const lines = [];
-  if (Number.isFinite(g.resetMs)) lines.push(T.resetsAt("**" + resetTime(g.resetMs, g.kind) + "**"));
+  if (Number.isFinite(g.resetMs)) lines.push(T.resetsAt("__^^" + resetTime(g.resetMs, g.kind) + "^^__"));
   if (g.elapsed !== null) {
     const used = Math.round(g.used);
     const gone = Math.round(g.elapsed);
-    if (g.elapsed > g.used + 0.5) lines.push(`**Grey stripes:** time is ahead of your use (**${used}% used**, ${gone}% of the window gone). That gap is your margin.`);
-    else if (g.used > g.elapsed + 0.5) lines.push(`**Coloured stripes:** you are using it faster than time passes (**${used}% used**, ${gone}% of the window gone).`);
+    if (g.elapsed > g.used + 0.5) {
+      lines.push("**##Grey stripes:##** time is ahead of your use. That gap is your margin.");
+      lines.push(`**^^${used}% used^^**, ^^${gone}%^^ of the window gone.`);
+    }
+    else if (g.used > g.elapsed + 0.5) {
+      lines.push("**!!Coloured stripes:!!** you are using it faster than time passes.");
+      lines.push(`**^^${used}% used^^**, ^^${gone}%^^ of the window gone.`);
+    }
     // Pace: only once a tenth of the window has passed, so early readings do not swing it.
     const spent = g.spanMs - g.left;
     if (g.elapsed >= 10 && spent > 0 && g.used > 0) {
       const rate = g.used / spent;
       const msToFull = (100 - g.used) / rate;
-      if (msToFull < g.left) lines.push(`**At this pace** you would run out in **${duration(msToFull)}**, before the reset.`);
-      else lines.push(`**At this pace** you would end near **${Math.min(100, Math.round(g.used + rate * g.left))}%** at the reset.`);
+      if (msToFull < g.left) lines.push(`**At this pace** you would run out in **^^${duration(msToFull)}^^**, before the reset.`);
+      else lines.push(`**At this pace** you would end near **^^${Math.min(100, Math.round(g.used + rate * g.left))}%^^** at the reset.`);
     }
   }
-  if (g.ageMs > STALE_MS) lines.push(`**Last reading** ${ageText(g.ageMs)} ago. It updates with your next message.`);
+  if (g.ageMs > STALE_MS) lines.push(`**Last reading** ^^${ageText(g.ageMs)}^^ ago. It updates with your next message.`);
   return lines.join(String.fromCharCode(10));
 }
 
@@ -1196,7 +1349,7 @@ function drawLine(elements, surface, columns, now, lead) {
       }
     }
     const recent = turnDeltas();
-    const tipLines = recent.length > 0 ? [title, `Last ${recent.length} turns: ${recent.map((d) => `+${short(d)}`).join("  ")}`] : [title];
+    const tipLines = recent.length > 0 ? [title, `**Last ${recent.length} turns:** ${recent.map((d) => `^^+${short(d)}^^`).join("  ")}`] : [title];
     blocks.push({ key: "context", tint: TINTS.context, parts, tip: tipLines.join("\n") });
   }
   for (const g of gauges) blocks.push(gaugeBlock(elements, mode, g));

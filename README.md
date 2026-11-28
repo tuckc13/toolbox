@@ -119,6 +119,8 @@ A band above the prompt box, desktop app. It is a mod: a hooks module, with no s
 - **Quick pills:** `next`, `tldr`, `eli5`, `opinion`, `elab`, `recap`, `handy`. Each sends one plain prompt; hover shows exactly what. `handy` runs `/handy`, so you need that skill installed.
 - **Suggested replies:** after each answer, Haiku writes 3 likely replies, shown after a `✦` marker with a short label. Hover shows the full reply. Click sends it. They clear when you send a prompt. Cost: one small Haiku call (at most 300 output tokens) per answer.
 - **Usage pills:** context (the last 5 turns on hover), 5-hour and 7-day limits, and the prompt cache only when it is about to lapse or has. Hover explains the stripes, the pace and the reset time. A reading older than 15 minutes shows dim with a `~`.
+- **Narrow windows:** the least important pills fold into a `+N ▾` pill; hover it to open them.
+- **Weather caption and hover:** from 25% context a short note under the weather recommends a new session (orange from 50%, red from 75%). Hover the weather for what the context costs per message.
 - **Replaces Token Weather Usage:** the mod hides that plugin's row, so you can leave it installed.
 
 To develop it without installing: `claude --plugin-dir plugins/skill-pills`.
