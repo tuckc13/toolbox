@@ -39,10 +39,11 @@ Skill commands change from `/opus-refiner:<skill>` to `/best-practices:<skill>`.
 
 | Plugin | What it does |
 |---|---|
-| `windows-health-audit` | Diagnoses Windows freezes, restarts and connectivity issues. Install with `/plugin install windows-health-audit@toolbox`, then invoke `/windows-health-audit:windows-health-audit`. For other agents, [download the standalone ZIP](https://raw.githubusercontent.com/tuckcode/toolbox/main/plugins/windows-health-audit/windows-health-audit.zip) and follow the [installation guide](plugins/windows-health-audit/skills/windows-health-audit/INSTALL.md). |
+| `windows-health-audit` | Diagnoses Windows freezes, restarts and connectivity issues. Install with `/plugin install windows-health-audit@toolbox`, then invoke `/windows-health-audit:windows-health-audit`. For other agents, copy the [skill folder](plugins/windows-health-audit/skills/windows-health-audit) and follow the [installation guide](plugins/windows-health-audit/skills/windows-health-audit/INSTALL.md). |
 | `best-practices` | Applies Anthropic's guidance for current Claude models: Fable 5.2, Opus 5.5, Sonnet 5.5, and Haiku 5.5. Adds stop and scope rules to each session, asks before destructive shell commands, and adds skills for long runs, subagent audits, reviews, effort, and checks. |
 | `code-review-flow` | A code review process for agent-written code. Based on Anthropic's [How the Claude Code team does code review](https://claude.dev/blog/solving-code-review-at-anthropic/). Adds skills to verify work, review with a vote of verifiers, run a security pass, cap review rounds, pick a risk tier, write PR bodies, and turn incidents into evals. |
 | `trilemma` | A band above the prompt with 3 suggested next prompts, quick follow-up pills, and a one-line usage strip for context and rate limits. |
+| `skill-pills` | A band above the prompt: quick-send pills, a new-session handoff, three suggested replies, and context and rate-limit pills. Forked from Token Weather Usage. |
 | `stepack` | Plain, exact English for your agent. Lives in [tuckcode/stepack](https://github.com/tuckcode/stepack), a private repo. Ask Tuck for access. |
 
 ## best-practices
@@ -109,6 +110,18 @@ A band above the prompt box. It is a mod: a hooks module, with no skills or comm
 **Cost:** one small Haiku call (at most 200 output tokens) after each answer.
 
 To develop it without installing: `claude --plugin-dir plugins/trilemma`. Tests: `claude plugin test plugins/trilemma`.
+
+## skill-pills
+
+A band above the prompt box, desktop app. It is a mod: a hooks module, with no skills or commands. Forked from Token Weather Usage by Eric Cologni (Apache-2.0).
+
+- **Weather and new session:** the context weather and percent, then `new ↗`, outlined in yellow. From 25% context it asks Claude what the handoff should include (multiple choice), then starts a fresh session with only that.
+- **Quick pills:** `next`, `tldr`, `eli5`, `opinion`, `elab`, `recap`, `handy`. Each sends one plain prompt; hover shows exactly what. `handy` runs `/handy`, so you need that skill installed.
+- **Suggested replies:** after each answer, Haiku writes 3 likely replies, shown after a `✦` marker with a short label. Hover shows the full reply. Click sends it. They clear when you send a prompt. Cost: one small Haiku call (at most 300 output tokens) per answer.
+- **Usage pills:** context (the last 5 turns on hover), 5-hour and 7-day limits, and the prompt cache only when it is about to lapse or has. Hover explains the stripes, the pace and the reset time. A reading older than 15 minutes shows dim with a `~`.
+- **Replaces Token Weather Usage:** the mod hides that plugin's row, so you can leave it installed.
+
+To develop it without installing: `claude --plugin-dir plugins/skill-pills`.
 
 ## Maintaining
 

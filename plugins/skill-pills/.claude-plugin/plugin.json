@@ -1,0 +1,18 @@
+{
+  "name": "skill-pills",
+  "version": "0.2.0",
+  "description": "One band above the prompt: quick-send pills (handy, handoff, follow-ups) with the context weather docked left, over the usage pills",
+  "author": {
+    "name": "tuckcode",
+    "url": "https://github.com/tuckcode"
+  },
+  "license": "Apache-2.0",
+  "userConfig": {
+    "language": {
+      "type": "string",
+      "title": "Language",
+      "description": "Labels in English (en) or French (fr), or auto.",
+      "default": "auto"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # Install the Windows health audit skill
 
-1. Extract the ZIP to a temporary folder. Open the `windows-health-audit` folder that directly contains `SKILL.md`. Review the two scripts under `scripts` before use.
+1. Copy the `windows-health-audit` folder that directly contains `SKILL.md` to a temporary folder. Review the two scripts under `scripts` before use.
 2. Copy that entire folder into the skills directory for your agent. Create the parent directory if needed. If an existing copy contains local edits, save those edits before replacing it.
 
 | Agent | Personal skills directory on Windows | One-project alternative |
